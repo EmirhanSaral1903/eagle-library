@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import ReviewEditor from '../components/ReviewEditor';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { addToQueue, deleteBook, getBook, getSeries, quotesForBook, removeFromQueue, startReading, updateBook } from '../db/repository';
 import ReadingProgress from '../components/ReadingProgress';
@@ -20,6 +21,10 @@ export default function BookDetailPage({ edit = false }: { edit?: boolean }) {
   const series = useLiveQuery(async () => (book?.seriesId ? getSeries(book.seriesId) : undefined), [book?.seriesId]);
   const quotes = useLiveQuery(() => quotesForBook(id!), [id]) ?? [];
   const [addingQuote, setAddingQuote] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const justFinished = params.get('review') === '1';
+  const [editingReview, setEditingReview] = useState(false);
+  const closeReview = () => { setEditingReview(false); if (justFinished) setParams({}, { replace: true }); };
 
   if (book === null) return null;
   if (!book) return <p className="muted center mt-l">Kitap bulunamadı. <Link to="/">Kütüphaneye dön</Link></p>;
@@ -80,7 +85,7 @@ export default function BookDetailPage({ edit = false }: { edit?: boolean }) {
             {book.authors.map((a, i) => (
               <span key={a}>
                 {i > 0 && ', '}
-                <Link to={`/?author=${encodeURIComponent(a)}`}>{a}</Link>
+                <Link to={`/author/${encodeURIComponent(a)}`}>{a}</Link>
               </span>
             ))}
           </p>
@@ -123,6 +128,20 @@ export default function BookDetailPage({ edit = false }: { edit?: boolean }) {
           <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
         ))}
       </dl>
+
+      {book.status === 'read' && (justFinished || editingReview ? (
+        <ReviewEditor book={book} celebrate={justFinished} onDone={closeReview} />
+      ) : book.review ? (
+        <div className="card review">
+          <div className="row">
+            <h3 className="grow">İncelemem</h3>
+            <button className="btn small ghost" onClick={() => setEditingReview(true)}>Düzenle</button>
+          </div>
+          <p className="pre">{book.review}</p>
+        </div>
+      ) : (
+        <p><button className="btn" onClick={() => setEditingReview(true)}>✍ İnceleme yaz</button></p>
+      ))}
 
       <section className="quotes-section">
         <div className="row">

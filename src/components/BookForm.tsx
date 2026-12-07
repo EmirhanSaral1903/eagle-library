@@ -157,6 +157,12 @@ export default function BookForm({ initial, submitLabel, onSubmit, onCancel, sec
             <input type="date" value={d.finishedAt ?? ''} onChange={(e) => set('finishedAt', e.target.value || undefined)} />
           </label>
         )}
+        {d.status === 'read' && (
+          <label className="field span-2">
+            <span>İnceleme</span>
+            <textarea rows={4} placeholder="Neyi sevdin, neyi sevmedin? Kime önerirsin?" value={d.review ?? ''} onChange={(e) => set('review', e.target.value || undefined)} />
+          </label>
+        )}
       </section>
 
       <section className="card grid-2">

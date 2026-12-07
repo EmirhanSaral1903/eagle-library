@@ -5,6 +5,7 @@ import { applyTheme, type ThemePref } from './theme';
 import LibraryPage from './pages/LibraryPage';
 import BookDetailPage from './pages/BookDetailPage';
 import SettingsPage from './pages/SettingsPage';
+import BackupReminder from './components/BackupReminder';
 import './styles.css';
 
 const AddBookPage = lazy(() => import('./pages/AddBookPage'));
@@ -12,6 +13,7 @@ const StatsPage = lazy(() => import('./pages/StatsPage'));
 const WishlistPage = lazy(() => import('./pages/WishlistPage'));
 const ReadingPage = lazy(() => import('./pages/ReadingPage'));
 const ShelfScanPage = lazy(() => import('./pages/ShelfScanPage'));
+const AuthorPage = lazy(() => import('./pages/AuthorPage'));
 const QuotesPage = lazy(() => import('./pages/QuotesPage'));
 const SeriesListPage = lazy(() => import('./pages/SeriesPage').then((m) => ({ default: m.SeriesListPage })));
 const SeriesDetailPage = lazy(() => import('./pages/SeriesPage').then((m) => ({ default: m.SeriesDetailPage })));
@@ -50,6 +52,7 @@ function App() {
         <NavLink to="/settings" className="settings-link" aria-label="Ayarlar">⚙</NavLink>
       </header>
       <main className="container">
+        <BackupReminder />
         <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<LibraryPage />} />
@@ -58,6 +61,7 @@ function App() {
           <Route path="/book/:id/edit" element={<BookDetailPage edit />} />
           <Route path="/reading" element={<ReadingPage />} />
           <Route path="/scan" element={<ShelfScanPage />} />
+          <Route path="/author/:name" element={<AuthorPage />} />
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/wishlist" element={<WishlistPage />} />
           <Route path="/quotes" element={<QuotesPage />} />

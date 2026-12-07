@@ -1,17 +1,10 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useTheme, type ThemePref } from '../theme';
-import { addGenre, deleteGenre, exportAll, importAll, listBooks, listGenres, renameGenre } from '../db/repository';
+import { ago, download, downloadBackup, lastBackupAt, stamp } from '../services/backup';
+import { addGenre, deleteGenre, importAll, listBooks, listGenres, renameGenre } from '../db/repository';
 import { STATUS_LABELS, type Book } from '../db/types';
 
-function download(name: string, content: string, type: string) {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 function toCsv(books: Book[]) {
   const cols: [string, (b: Book) => unknown][] = [
@@ -24,6 +17,7 @@ function toCsv(books: Book[]) {
     ['ISBN', (b) => b.isbn],
     ['Durum', (b) => STATUS_LABELS[b.status]],
     ['Puan', (b) => b.rating],
+    ['İnceleme', (b) => b.review],
     ['Başlama', (b) => b.startedAt],
     ['Bitirme', (b) => b.finishedAt],
     ['Alış tarihi', (b) => b.purchaseDate],
@@ -37,7 +31,6 @@ function toCsv(books: Book[]) {
   return '﻿' + lines.join('\r\n'); // BOM: Excel Türkçe karakterleri doğru açsın
 }
 
-const stamp = () => new Date().toISOString().slice(0, 10);
 
 export default function SettingsPage() {
   const [theme, setTheme] = useTheme();
@@ -68,8 +61,9 @@ export default function SettingsPage() {
           Veriler yalnızca bu cihazda, bu tarayıcıda saklanıyor. Düzenli olarak yedek almanı öneririm;
           yedeği başka cihazda içe aktarabilirsin.
         </p>
+        <p className="small">Son yedek: <strong>{lastBackupAt() ? ago(lastBackupAt()!) : 'hiç alınmadı'}</strong></p>
         <div className="row wrap">
-          <button className="btn primary" onClick={async () => download(`kutuphanem-${stamp()}.json`, JSON.stringify(await exportAll(), null, 1), 'application/json')}>
+          <button className="btn primary" onClick={async () => { await downloadBackup(); setMsg('Yedek indirildi.'); }}>
             Yedeği indir (JSON)
           </button>
           <label className="btn">

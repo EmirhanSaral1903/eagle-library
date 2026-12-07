@@ -24,6 +24,7 @@ export interface Book {
 
   status: ReadingStatus;
   rating?: number; // 1-5
+  review?: string; // okuduktan sonra yazılan kısa inceleme
   startedAt?: string; // YYYY-MM-DD
   finishedAt?: string;
 

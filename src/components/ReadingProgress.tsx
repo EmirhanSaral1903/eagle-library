@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { finishBook, setProgress } from '../db/repository';
 import type { Book } from '../db/types';
 import { progressPct } from '../services/reading';
@@ -7,6 +8,9 @@ import { progressPct } from '../services/reading';
 export default function ReadingProgress({ book, compact = false }: { book: Book; compact?: boolean }) {
   const [page, setPage] = useState('');
   const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+  // Bitirince kitap sayfasında puan/inceleme penceresi açılır
+  const finished = () => navigate(`/book/${book.id}?review=1`);
   const pct = progressPct(book.currentPage, book.pageCount);
   const cur = book.currentPage ?? 0;
 
@@ -19,6 +23,7 @@ export default function ReadingProgress({ book, compact = false }: { book: Book;
       setPage('');
       if (book.pageCount && n >= book.pageCount && confirm(`"${book.title}" bitti mi? "Okudum" olarak işaretlensin mi?`)) {
         await finishBook(book.id);
+        finished();
       }
     } finally {
       setBusy(false);
@@ -26,7 +31,10 @@ export default function ReadingProgress({ book, compact = false }: { book: Book;
   };
 
   const finish = async () => {
-    if (confirm(`"${book.title}" bitti olarak işaretlensin mi?`)) await finishBook(book.id);
+    if (confirm(`"${book.title}" bitti olarak işaretlensin mi?`)) {
+      await finishBook(book.id);
+      finished();
+    }
   };
 
   return (

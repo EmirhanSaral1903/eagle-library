@@ -520,3 +520,8 @@ a.badge:hover { text-decoration: none; filter: brightness(.95); }
 .diff-table td { padding: 8px 6px; border-top: 1px solid var(--border); vertical-align: middle; word-break: break-word; }
 .diff-table td:first-child { width: 28px; }
 .diff-table input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+.backup-reminder { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.author-name { font-size: 1.8rem; }
+.review h3 { margin: 0; }
+.review p { margin-top: 8px; font-family: Georgia, 'Times New Roman', serif; line-height: 1.55; }
+.review-editor { border-color: var(--accent); }

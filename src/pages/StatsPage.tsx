@@ -96,7 +96,7 @@ function RankChart({ data, fmt = defaultFmt, filterKey, max, empty = 'Henüz ver
           style={{ cursor: filterKey ? 'pointer' : undefined }}
           onClick={(d) => {
             const name = (d as unknown as { payload?: Row }).payload?.name;
-            if (filterKey && name) navigate(`/?${filterKey}=${encodeURIComponent(name)}`);
+            if (filterKey && name) navigate(filterKey === 'author' ? `/author/${encodeURIComponent(name)}` : `/?${filterKey}=${encodeURIComponent(name)}`);
           }}
         />
       </BarChart>

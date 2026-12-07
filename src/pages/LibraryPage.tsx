@@ -174,6 +174,7 @@ export default function LibraryPage() {
         {author && (
           <div className="chips">
             <button className="chip on" onClick={() => setParam('author', '')}>Yazar: {author} ×</button>
+            <Link to={`/author/${encodeURIComponent(author)}`} className="chip">Yazar sayfası →</Link>
           </div>
         )}
       </div>
