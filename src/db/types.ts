@@ -37,8 +37,21 @@ export interface Book {
   seriesId?: string;
   seriesIndex?: number; // serideki sıra (1, 2, 3…)
 
+  currentPage?: number; // okuma takibi: kalınan sayfa
+  queuePos?: number; // okuma sırasındaki yeri (yoksa sırada değil)
+
   createdAt: string; // ISO
   updatedAt: string;
+}
+
+/** Okuma günlüğü: bir günde okunan sayfa (ilerleme kaydedildikçe eklenir). */
+export interface ReadingLog {
+  id: string;
+  bookId: string;
+  date: string; // YYYY-MM-DD (yerel gün)
+  pages: number; // o kayıtta okunan sayfa sayısı
+  toPage?: number; // kaydın ardından kalınan sayfa
+  createdAt: string;
 }
 
 export type BookDraft = Omit<Book, 'id' | 'createdAt' | 'updatedAt'>;

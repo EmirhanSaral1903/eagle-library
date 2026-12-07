@@ -4,7 +4,7 @@
  * bu dosya değişecek.
  */
 import { db } from './db';
-import type { Book, BookDraft, Genre, Priority, Quote, Series, Setting, WishItem } from './types';
+import type { Book, BookDraft, Genre, Priority, Quote, ReadingLog, ReadingStatus, Series, Setting, WishItem } from './types';
 
 const now = () => new Date().toISOString();
 
@@ -32,12 +32,38 @@ export async function updateBook(id: string, draft: BookDraft): Promise<void> {
   await db.books.put({ ...clean(draft), id, createdAt: existing.createdAt, updatedAt: now() });
 }
 
-/** Kitabı ve ona ait alıntıları siler. */
+/** Kitabı ve ona ait alıntıları ve okuma kayıtlarını siler. */
 export async function deleteBook(id: string): Promise<void> {
-  await db.transaction('rw', db.books, db.quotes, async () => {
-    await db.quotes.where('bookId').equals(id).delete();
-    await db.books.delete(id);
+  await deleteBooks([id]);
+}
+
+/** Birden çok kitabı (alıntı ve okuma kayıtlarıyla birlikte) siler. */
+export async function deleteBooks(ids: string[]): Promise<void> {
+  await db.transaction('rw', db.books, db.quotes, db.readingLogs, async () => {
+    await db.quotes.where('bookId').anyOf(ids).delete();
+    await db.readingLogs.where('bookId').anyOf(ids).delete();
+    await db.books.bulkDelete(ids);
   });
+}
+
+/** Toplu düzenleme: seçili kitapların her birine aynı değişikliği uygular. */
+export async function bulkModify(ids: string[], change: (b: Book) => Partial<Book>): Promise<void> {
+  const t = now();
+  await db.transaction('rw', db.books, async () => {
+    const books = (await db.books.bulkGet(ids)).filter((b): b is Book => !!b);
+    await db.books.bulkPut(books.map((b) => ({ ...b, ...change(b), updatedAt: t })));
+  });
+}
+
+/** Seçili kitapların durumunu değiştirir; tarihleri durumla tutarlı tutar. */
+export function bulkSetStatus(ids: string[], status: ReadingStatus) {
+  const day = today();
+  return bulkModify(ids, (b) => ({
+    status,
+    startedAt: status !== 'unread' ? b.startedAt ?? day : b.startedAt,
+    finishedAt: status === 'read' ? b.finishedAt ?? day : undefined,
+    queuePos: status === 'unread' ? b.queuePos : undefined,
+  }));
 }
 export const getBook = (id: string) => db.books.get(id);
 export const listBooks = () => db.books.toArray();
@@ -161,6 +187,87 @@ export async function setSetting(key: string, value: unknown): Promise<void> {
 
 export const goalKey = (year: number | string) => `goal:${year}`;
 
+// ---- Okuma takibi ----
+
+/** Yerel saat diliminde bugünün tarihi (YYYY-MM-DD). */
+export function today(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export const listReadingLogs = () => db.readingLogs.toArray();
+export const logsForBook = (bookId: string) => db.readingLogs.where('bookId').equals(bookId).toArray();
+
+/** Okumaya başla: durum "Okuyorum", başlama tarihi bugün, okuma sırasından çıkar. */
+export async function startReading(id: string): Promise<void> {
+  const b = await db.books.get(id);
+  if (!b) return;
+  await db.books.put({ ...b, status: 'reading', startedAt: b.startedAt ?? today(), finishedAt: undefined, queuePos: undefined, updatedAt: now() });
+}
+
+/**
+ * Kalınan sayfayı kaydeder. İleri gidildiyse aradaki sayfalar bugünün okuması olarak
+ * günlüğe yazılır. Kitap "Okunacak" ise "Okuyorum"a geçer.
+ */
+export async function setProgress(id: string, page: number): Promise<void> {
+  const b = await db.books.get(id);
+  if (!b) return;
+  const p = Math.max(0, Math.round(b.pageCount ? Math.min(page, b.pageCount) : page));
+  const delta = p - (b.currentPage ?? 0);
+  await db.transaction('rw', db.books, db.readingLogs, async () => {
+    if (delta > 0) {
+      await db.readingLogs.add({ id: crypto.randomUUID(), bookId: id, date: today(), pages: delta, toPage: p, createdAt: now() });
+    }
+    await db.books.put({
+      ...b,
+      currentPage: p,
+      status: b.status === 'unread' ? 'reading' : b.status,
+      startedAt: b.startedAt ?? today(),
+      queuePos: undefined,
+      updatedAt: now(),
+    });
+  });
+}
+
+/** Kitabı bitir: kalan sayfalar bugüne yazılır, durum "Okudum". */
+export async function finishBook(id: string): Promise<void> {
+  const b = await db.books.get(id);
+  if (!b) return;
+  if (b.pageCount && (b.currentPage ?? 0) < b.pageCount) await setProgress(id, b.pageCount);
+  const fresh = (await db.books.get(id))!;
+  await db.books.put({ ...fresh, status: 'read', startedAt: fresh.startedAt ?? today(), finishedAt: today(), queuePos: undefined, updatedAt: now() });
+}
+
+// ---- Okuma sırası ----
+
+/** Okuma sırasındaki kitaplar, sıraya göre. */
+export async function listQueue(): Promise<Book[]> {
+  const all = await db.books.filter((b) => b.queuePos != null).toArray();
+  return all.sort((a, b) => a.queuePos! - b.queuePos!);
+}
+
+export async function addToQueue(ids: string[]): Promise<void> {
+  const q = await listQueue();
+  let pos = q.length ? q[q.length - 1].queuePos! + 1 : 1;
+  const inQueue = new Set(q.map((b) => b.id));
+  const add = ids.filter((id) => !inQueue.has(id));
+  const posById = new Map(add.map((id) => [id, pos++]));
+  await bulkModify(add, (b) => ({ queuePos: posById.get(b.id) }));
+}
+
+export const removeFromQueue = (id: string) => db.books.update(id, { queuePos: undefined });
+
+/** Sıradaki kitabı bir yukarı (-1) ya da aşağı (+1) taşır. */
+export async function moveInQueue(id: string, dir: -1 | 1): Promise<void> {
+  const q = await listQueue();
+  const i = q.findIndex((b) => b.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= q.length) return;
+  [q[i], q[j]] = [q[j], q[i]];
+  await db.transaction('rw', db.books, async () => {
+    for (const [k, b] of q.entries()) await db.books.update(b.id, { queuePos: k + 1 });
+  });
+}
+
 // ---- Yedekleme ----
 
 export interface BackupFile {
@@ -173,6 +280,7 @@ export interface BackupFile {
   wishlist?: WishItem[];
   series?: Series[];
   quotes?: Quote[];
+  readingLogs?: ReadingLog[];
 }
 
 export async function exportAll(): Promise<BackupFile> {
@@ -186,6 +294,7 @@ export async function exportAll(): Promise<BackupFile> {
     wishlist: await db.wishlist.toArray(),
     series: await db.series.toArray(),
     quotes: await db.quotes.toArray(),
+    readingLogs: await db.readingLogs.toArray(),
   };
 }
 
@@ -194,13 +303,14 @@ export async function importAll(data: BackupFile): Promise<number> {
   if (data?.app !== 'eagle-library' || !Array.isArray(data.books)) {
     throw new Error('Geçersiz yedek dosyası');
   }
-  await db.transaction('rw', [db.books, db.genres, db.settings, db.wishlist, db.series, db.quotes], async () => {
+  await db.transaction('rw', [db.books, db.genres, db.settings, db.wishlist, db.series, db.quotes, db.readingLogs], async () => {
     await db.books.bulkPut(data.books);
     for (const g of data.genres ?? []) await addGenre(g.name);
     if (data.settings?.length) await db.settings.bulkPut(data.settings);
     if (data.wishlist?.length) await db.wishlist.bulkPut(data.wishlist);
     if (data.series?.length) await db.series.bulkPut(data.series);
     if (data.quotes?.length) await db.quotes.bulkPut(data.quotes);
+    if (data.readingLogs?.length) await db.readingLogs.bulkPut(data.readingLogs);
   });
   return data.books.length;
 }

@@ -1,0 +1,59 @@
+import { useState } from 'react';
+import { finishBook, setProgress } from '../db/repository';
+import type { Book } from '../db/types';
+import { progressPct } from '../services/reading';
+
+/** "Okuyorum" durumundaki kitap için ilerleme çubuğu + sayfa girişi + Bitirdim. */
+export default function ReadingProgress({ book, compact = false }: { book: Book; compact?: boolean }) {
+  const [page, setPage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pct = progressPct(book.currentPage, book.pageCount);
+  const cur = book.currentPage ?? 0;
+
+  const save = async () => {
+    const n = Number(page);
+    if (!page || Number.isNaN(n)) return;
+    setBusy(true);
+    try {
+      await setProgress(book.id, n);
+      setPage('');
+      if (book.pageCount && n >= book.pageCount && confirm(`"${book.title}" bitti mi? "Okudum" olarak işaretlensin mi?`)) {
+        await finishBook(book.id);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const finish = async () => {
+    if (confirm(`"${book.title}" bitti olarak işaretlensin mi?`)) await finishBook(book.id);
+  };
+
+  return (
+    <div className={`reading-progress ${compact ? 'compact' : 'card'}`}>
+      {!compact && <h3>Okuma ilerlemesi</h3>}
+      <div className="progress" role="progressbar" aria-valuenow={pct ?? 0} aria-valuemin={0} aria-valuemax={100}>
+        <div className="progress-fill" style={{ width: `${pct ?? 0}%` }} />
+      </div>
+      <div className="muted small mt-s">
+        {book.pageCount
+          ? <>Sayfa <strong>{cur}</strong> / {book.pageCount} · %{pct ?? 0}{cur < book.pageCount ? ` · ${book.pageCount - cur} sayfa kaldı` : ''}</>
+          : <>Sayfa <strong>{cur}</strong> · toplam sayfa sayısı girilmemiş</>}
+      </div>
+      <div className="row mt-s">
+        <input
+          type="number"
+          min={0}
+          max={book.pageCount}
+          inputMode="numeric"
+          placeholder="Kaçıncı sayfadasın?"
+          value={page}
+          onChange={(e) => setPage(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && save()}
+        />
+        <button className="btn primary" disabled={!page || busy} onClick={save}>Kaydet</button>
+        <button className="btn" onClick={finish}>✓ Bitirdim</button>
+      </div>
+    </div>
+  );
+}

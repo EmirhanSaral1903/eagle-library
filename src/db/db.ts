@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import { DEFAULT_GENRES, type Book, type Genre, type Quote, type Series, type Setting, type WishItem } from './types';
+import { DEFAULT_GENRES, type Book, type Genre, type Quote, type ReadingLog, type Series, type Setting, type WishItem } from './types';
 
 class LibraryDB extends Dexie {
   books!: EntityTable<Book, 'id'>;
@@ -8,6 +8,7 @@ class LibraryDB extends Dexie {
   wishlist!: EntityTable<WishItem, 'id'>;
   series!: EntityTable<Series, 'id'>;
   quotes!: EntityTable<Quote, 'id'>;
+  readingLogs!: EntityTable<ReadingLog, 'id'>;
 
   constructor() {
     super('eagle-library');
@@ -25,6 +26,8 @@ class LibraryDB extends Dexie {
       series: 'id, name',
       quotes: 'id, bookId, createdAt',
     });
+    // v4: okuma günlüğü (sayfa takibi, seri/streak istatistikleri)
+    this.version(4).stores({ readingLogs: 'id, bookId, date' });
     this.on('populate', (tx) => {
       tx.table('genres').bulkAdd(DEFAULT_GENRES.map((name) => ({ id: crypto.randomUUID(), name })));
     });

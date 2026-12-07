@@ -6,6 +6,7 @@ import { STATUS_LABELS, type Book, type ReadingStatus } from '../db/types';
 import BookCover from '../components/BookCover';
 import Rating from '../components/Rating';
 import ShelfView, { type ShelfStyle } from '../components/ShelfView';
+import BulkBar from '../components/BulkBar';
 
 type ViewMode = 'shelf' | 'grid' | 'list';
 const VIEWS: [ViewMode, string, string][] = [
@@ -24,6 +25,16 @@ const SORTS: Record<SortKey, string> = {
 };
 
 const norm = (s: string) => s.toLocaleLowerCase('tr');
+
+type Missing = '' | 'cover' | 'pages' | 'publisher' | 'isbn' | 'note';
+const MISSING: Record<Missing, [string, (b: Book) => boolean]> = {
+  '': ['Eksik bilgi filtresi', () => true],
+  cover: ['Kapağı yok', (b) => !b.coverUrl],
+  pages: ['Sayfa sayısı yok', (b) => !b.pageCount],
+  publisher: ['Yayınevi yok', (b) => !b.publisher],
+  isbn: ['ISBN yok', (b) => !b.isbn],
+  note: ['Notu olan', (b) => !!b.notes],
+};
 
 function sortBooks(books: Book[], key: SortKey) {
   const cmp = (a: string, b: string) => a.localeCompare(b, 'tr');
@@ -52,6 +63,16 @@ export default function LibraryPage() {
   const author = params.get('author') ?? '';
   const status = (params.get('status') ?? '') as ReadingStatus | '';
   const sort = (params.get('sort') ?? 'added') as SortKey;
+  const missing = (params.get('missing') ?? '') as Missing;
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  const stopSelecting = () => { setSelecting(false); setSelected(new Set()); };
 
   const setParam = (k: string, v: string) => {
     const p = new URLSearchParams(params);
@@ -72,11 +93,12 @@ export default function LibraryPage() {
             (b.isbn ?? '').includes(nq)) &&
           (!genre || b.genres.includes(genre)) &&
           (!author || b.authors.includes(author)) &&
-          (!status || b.status === status),
+          (!status || b.status === status) &&
+          (MISSING[missing] ?? MISSING[''])[1](b),
       ),
       sort,
     );
-  }, [books, q, genre, author, status, sort]);
+  }, [books, q, genre, author, status, sort, missing]);
 
   if (!books) return null;
 
@@ -91,7 +113,7 @@ export default function LibraryPage() {
     );
   }
 
-  const hasFilter = q || genre || author || status;
+  const hasFilter = q || genre || author || status || missing;
 
   return (
     <div>
@@ -104,6 +126,7 @@ export default function LibraryPage() {
         <span className="muted">
           {hasFilter ? `${filtered.length} / ${books.length} kitap` : `${books.length} kitap`}
         </span>
+        <Link to="/scan" className="btn small">📷 Rafı tara</Link>
       </div>
 
       <div className="toolbar">
@@ -126,6 +149,9 @@ export default function LibraryPage() {
           <select value={sort} onChange={(e) => setParam('sort', e.target.value === 'added' ? '' : e.target.value)}>
             {(Object.keys(SORTS) as SortKey[]).map((s) => <option key={s} value={s}>{SORTS[s]}</option>)}
           </select>
+          <select value={missing} onChange={(e) => setParam('missing', e.target.value)}>
+            {(Object.keys(MISSING) as Missing[]).map((m) => <option key={m} value={m}>{MISSING[m][0]}</option>)}
+          </select>
         </div>
         <div className="row wrap">
           <div className="segmented" role="group" aria-label="Görünüm">
@@ -135,7 +161,10 @@ export default function LibraryPage() {
               </button>
             ))}
           </div>
-          {view === 'shelf' && (
+          <button className={`btn small ${selecting ? 'primary' : ''}`} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
+            {selecting ? 'Seçimi bitir' : '☑ Seç'}
+          </button>
+          {view === 'shelf' && !selecting && (
             <div className="segmented" role="group" aria-label="Raf stili">
               <button className={shelfStyle === 'spine' ? 'on' : ''} onClick={() => changeShelfStyle('spine')}>Sırt</button>
               <button className={shelfStyle === 'cover' ? 'on' : ''} onClick={() => changeShelfStyle('cover')}>Kapak</button>
@@ -151,6 +180,20 @@ export default function LibraryPage() {
 
       {filtered.length === 0 ? (
         <p className="muted center mt-l">Bu filtrelere uyan kitap yok.</p>
+      ) : selecting ? (
+        <div className="book-list">
+          {filtered.map((b) => (
+            <label key={b.id} className={`book-row card select-row ${selected.has(b.id) ? 'on' : ''}`}>
+              <input type="checkbox" checked={selected.has(b.id)} onChange={() => toggle(b.id)} />
+              <BookCover title={b.title} url={b.coverUrl} size="sm" />
+              <div className="grow">
+                <div className="row-title">{b.title}</div>
+                <div className="muted small">{b.authors.join(', ')}</div>
+                <div className="small"><span className={`badge ${b.status}`}>{STATUS_LABELS[b.status]}</span> <span className="muted">{b.genres.join(', ')}</span></div>
+              </div>
+            </label>
+          ))}
+        </div>
       ) : view === 'shelf' ? (
         <ShelfView books={filtered} style={shelfStyle} />
       ) : view === 'grid' ? (
@@ -180,6 +223,17 @@ export default function LibraryPage() {
             </Link>
           ))}
         </div>
+      )}
+
+      {selecting && (
+        <BulkBar
+          selected={filtered.filter((b) => selected.has(b.id))}
+          allGenres={genres.map((g) => g.name)}
+          visibleCount={filtered.length}
+          onSelectAll={() => setSelected(new Set(filtered.map((b) => b.id)))}
+          onClear={() => setSelected(new Set())}
+          onDone={stopSelecting}
+        />
       )}
     </div>
   );

@@ -1,7 +1,8 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { listBooks } from '../db/repository';
+import { listBooks, listReadingLogs } from '../db/repository';
+import { currentStreak, lastDays, longestStreak, pagesThisWeek } from '../services/reading';
 import type { Book } from '../db/types';
 import GoalCard from '../components/GoalCard';
 import BookCover from '../components/BookCover';
@@ -117,8 +118,23 @@ function MonthChart({ data, dataKey, fmt }: { data: ReturnType<typeof lastMonths
   );
 }
 
+function DayChart({ data }: { data: ReturnType<typeof lastDays> }) {
+  return (
+    <ResponsiveContainer width="100%" height={180}>
+      <BarChart data={data} margin={{ left: 0, right: 8, top: 8, bottom: 0 }} barCategoryGap={2}>
+        <CartesianGrid vertical={false} stroke="var(--border)" />
+        <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fill: 'var(--text-2)', fontSize: 11 }} interval="preserveStartEnd" />
+        <YAxis tickLine={false} axisLine={false} width={32} allowDecimals={false} tick={{ fill: 'var(--text-2)', fontSize: 11 }} />
+        <Tooltip {...tooltipProps} formatter={(v) => [`${v} sayfa`, '']} separator="" />
+        <Bar dataKey="pages" fill="var(--series-1)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
 export default function StatsPage() {
   const books = useLiveQuery(listBooks);
+  const logs = useLiveQuery(listReadingLogs) ?? [];
   if (!books) return null;
   if (!books.length) {
     return (
@@ -184,6 +200,27 @@ export default function StatsPage() {
         ))}
       </div>
 
+      <h2 className="section-title">Okuma günlüğü</h2>
+      {logs.length === 0 ? (
+        <p className="muted small">Okuduğun kitabın sayfasında kaldığın sayfayı kaydettikçe günlük okuma, seri ve haftalık sayfa burada görünür.</p>
+      ) : (
+        <div className="charts">
+          <section className="card">
+            <h3>Son 14 günde okunan sayfa</h3>
+            <DayChart data={lastDays(logs, 14)} />
+          </section>
+          <section className="card">
+            <div className="tiles mini-tiles">
+              <div><div className="tile-label">Şu anki seri</div><div className="tile-value">{currentStreak(logs)} gün</div></div>
+              <div><div className="tile-label">En uzun seri</div><div className="tile-value">{longestStreak(logs)} gün</div></div>
+              <div><div className="tile-label">Bu hafta</div><div className="tile-value">{fmtNum(pagesThisWeek(logs))}</div><div className="tile-sub">sayfa</div></div>
+              <div><div className="tile-label">Toplam kayıtlı</div><div className="tile-value">{fmtNum(logs.reduce((s, l) => s + l.pages, 0))}</div><div className="tile-sub">sayfa</div></div>
+            </div>
+          </section>
+        </div>
+      )}
+
+      <h2 className="section-title">Koleksiyon</h2>
       <div className="charts">
         <section className="card">
           <h3>Türlere göre</h3>

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { deleteBook, getBook, getSeries, quotesForBook, updateBook } from '../db/repository';
+import { addToQueue, deleteBook, getBook, getSeries, quotesForBook, removeFromQueue, startReading, updateBook } from '../db/repository';
+import ReadingProgress from '../components/ReadingProgress';
 import { QuoteCard, QuoteEditor } from '../components/Quotes';
 import { STATUS_LABELS } from '../db/types';
 import BookCover from '../components/BookCover';
@@ -98,13 +99,24 @@ export default function BookDetailPage({ edit = false }: { edit?: boolean }) {
           <p>
             <span className={`badge ${book.status}`}>{STATUS_LABELS[book.status]}</span>{' '}
             {book.rating ? <Rating value={book.rating} /> : null}
+            {book.queuePos != null && <Link to="/reading" className="badge queue">Okuma sırasında</Link>}
           </p>
+          {book.status === 'unread' && (
+            <div className="row wrap mb">
+              <button className="btn primary" onClick={() => startReading(book.id)}>📖 Okumaya başla</button>
+              {book.queuePos == null
+                ? <button className="btn" onClick={() => addToQueue([book.id])}>＋ Okuma sırasına ekle</button>
+                : <button className="btn ghost" onClick={() => removeFromQueue(book.id)}>Sıradan çıkar</button>}
+            </div>
+          )}
           <div className="row">
             <Link to={`/book/${book.id}/edit`} className="btn primary">Düzenle</Link>
             <button className="btn danger" onClick={remove}>Sil</button>
           </div>
         </div>
       </div>
+
+      {book.status === 'reading' && <ReadingProgress book={book} />}
 
       <dl className="card info-list">
         {info.filter(([, v]) => v != null && v !== '').map(([k, v]) => (
