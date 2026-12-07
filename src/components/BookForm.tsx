@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { STATUS_LABELS, type BookDraft, type ReadingStatus } from '../db/types';
 import { ensureSeries, listBooks } from '../db/repository';
+import { allTags } from '../db/types';
 import { resizeImage } from '../services/image';
 import SeriesField, { NEW_SERIES, type SeriesValue } from './SeriesField';
 import BookCover from './BookCover';
@@ -183,12 +184,16 @@ export default function BookForm({ initial, submitLabel, onSubmit, onCancel, sec
       </section>
 
       <section className="card">
-        <h3>Raf ve notlar</h3>
+        <h3>Raf, etiketler ve notlar</h3>
         <label className="field">
           <span>Raf konumu</span>
           <input list="shelves" placeholder="ör. Salon - 2. raf" value={d.shelf ?? ''} onChange={(e) => set('shelf', e.target.value || undefined)} />
           <datalist id="shelves">{knownShelves.map((p) => <option key={p} value={p} />)}</datalist>
         </label>
+        <div className="field">
+          <span>Etiketler</span>
+          <TagInput values={d.tags ?? []} onChange={(v) => set('tags', v)} suggestions={allTags(books)} placeholder="ör. favori, imzalı, hediye — Enter" />
+        </div>
         <label className="field">
           <span>Notlar</span>
           <textarea rows={4} value={d.notes ?? ''} onChange={(e) => set('notes', e.target.value || undefined)} />

@@ -15,6 +15,7 @@ function clean(draft: BookDraft): BookDraft {
     title: draft.title.trim(),
     authors: trimList(draft.authors),
     genres: trimList(draft.genres),
+    tags: draft.tags?.length ? trimList(draft.tags) : undefined,
     isbn: draft.isbn?.replace(/[^0-9Xx]/g, '') || undefined,
   };
 }

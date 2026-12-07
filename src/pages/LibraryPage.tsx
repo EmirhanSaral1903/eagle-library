@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { listBooks, listGenres } from '../db/repository';
-import { STATUS_LABELS, type Book, type ReadingStatus } from '../db/types';
+import { STATUS_LABELS, allTags, type Book, type ReadingStatus } from '../db/types';
 import BookCover from '../components/BookCover';
 import Rating from '../components/Rating';
 import ShelfView, { type ShelfStyle } from '../components/ShelfView';
 import BulkBar from '../components/BulkBar';
+import HomeSummary from '../components/HomeSummary';
 
 type ViewMode = 'shelf' | 'grid' | 'list';
 const VIEWS: [ViewMode, string, string][] = [
@@ -64,6 +65,7 @@ export default function LibraryPage() {
   const status = (params.get('status') ?? '') as ReadingStatus | '';
   const sort = (params.get('sort') ?? 'added') as SortKey;
   const missing = (params.get('missing') ?? '') as Missing;
+  const tag = params.get('tag') ?? '';
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const toggle = (id: string) =>
@@ -89,16 +91,18 @@ export default function LibraryPage() {
           (!nq ||
             norm(b.title).includes(nq) ||
             b.authors.some((a) => norm(a).includes(nq)) ||
+            (b.tags ?? []).some((t) => norm(t).includes(nq)) ||
             norm(b.publisher ?? '').includes(nq) ||
             (b.isbn ?? '').includes(nq)) &&
           (!genre || b.genres.includes(genre)) &&
           (!author || b.authors.includes(author)) &&
           (!status || b.status === status) &&
+          (!tag || (b.tags ?? []).includes(tag)) &&
           (MISSING[missing] ?? MISSING[''])[1](b),
       ),
       sort,
     );
-  }, [books, q, genre, author, status, sort, missing]);
+  }, [books, q, genre, author, status, sort, missing, tag]);
 
   if (!books) return null;
 
@@ -113,7 +117,8 @@ export default function LibraryPage() {
     );
   }
 
-  const hasFilter = q || genre || author || status || missing;
+  const hasFilter = q || genre || author || status || missing || tag;
+  const usedTags = [...new Set(books.flatMap((b) => b.tags ?? []))].sort((a, b) => a.localeCompare(b, 'tr'));
 
   return (
     <div>
@@ -121,6 +126,7 @@ export default function LibraryPage() {
         <Link to="/series" className="chip">📚 Seriler</Link>
         <Link to="/quotes" className="chip">❝ Alıntılar</Link>
       </div>
+      {!selecting && !hasFilter && <HomeSummary books={books} />}
       <div className="page-head">
         <h1>Kütüphanem</h1>
         <span className="muted">
@@ -149,6 +155,12 @@ export default function LibraryPage() {
           <select value={sort} onChange={(e) => setParam('sort', e.target.value === 'added' ? '' : e.target.value)}>
             {(Object.keys(SORTS) as SortKey[]).map((s) => <option key={s} value={s}>{SORTS[s]}</option>)}
           </select>
+          {(usedTags.length > 0 || tag) && (
+            <select value={tag} onChange={(e) => setParam('tag', e.target.value)}>
+              <option value="">Tüm etiketler</option>
+              {usedTags.map((t) => <option key={t} value={t}>#{t}</option>)}
+            </select>
+          )}
           <select value={missing} onChange={(e) => setParam('missing', e.target.value)}>
             {(Object.keys(MISSING) as Missing[]).map((m) => <option key={m} value={m}>{MISSING[m][0]}</option>)}
           </select>
@@ -171,6 +183,11 @@ export default function LibraryPage() {
             </div>
           )}
         </div>
+        {tag && (
+          <div className="chips">
+            <button className="chip on tag" onClick={() => setParam('tag', '')}>#{tag} ×</button>
+          </div>
+        )}
         {author && (
           <div className="chips">
             <button className="chip on" onClick={() => setParam('author', '')}>Yazar: {author} ×</button>
@@ -230,6 +247,7 @@ export default function LibraryPage() {
         <BulkBar
           selected={filtered.filter((b) => selected.has(b.id))}
           allGenres={genres.map((g) => g.name)}
+          allTags={allTags(books)}
           visibleCount={filtered.length}
           onSelectAll={() => setSelected(new Set(filtered.map((b) => b.id)))}
           onClear={() => setSelected(new Set())}

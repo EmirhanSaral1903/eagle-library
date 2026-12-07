@@ -15,6 +15,7 @@ export interface Book {
   title: string;
   authors: string[];
   genres: string[];
+  tags?: string[]; // serbest etiketler: imzalı, hediye, favori…
   publisher?: string;
   pageCount?: number;
   publishedYear?: number;
@@ -145,6 +146,14 @@ export const DEFAULT_GENRES = [
   'Türk Edebiyatı',
   'Ders / Akademik',
 ];
+
+/** Etiket önerileri (kullanıcının kendi etiketleriyle birlikte gösterilir) */
+export const SUGGESTED_TAGS = ['favori', 'imzalı', 'hediye', 'ilk baskı', 'tekrar okunacak', 'ödünç alındı'];
+
+/** Kütüphanedeki tüm etiketler + öneriler, alfabetik */
+export function allTags(books: Book[]): string[] {
+  return [...new Set([...books.flatMap((b) => b.tags ?? []), ...SUGGESTED_TAGS])].sort((a, b) => a.localeCompare(b, 'tr'));
+}
 
 export function emptyDraft(): BookDraft {
   return { title: '', authors: [], genres: [], status: 'unread' };

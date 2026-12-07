@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import ReviewEditor from '../components/ReviewEditor';
+import { similarBooks } from '../services/similar';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { addToQueue, deleteBook, getBook, getSeries, quotesForBook, removeFromQueue, startReading, updateBook } from '../db/repository';
+import { addToQueue, deleteBook, getBook, listBooks, getSeries, quotesForBook, removeFromQueue, startReading, updateBook } from '../db/repository';
 import ReadingProgress from '../components/ReadingProgress';
 import { QuoteCard, QuoteEditor } from '../components/Quotes';
 import { STATUS_LABELS } from '../db/types';
@@ -20,6 +21,7 @@ export default function BookDetailPage({ edit = false }: { edit?: boolean }) {
   const book = useLiveQuery(() => getBook(id!), [id], null);
   const series = useLiveQuery(async () => (book?.seriesId ? getSeries(book.seriesId) : undefined), [book?.seriesId]);
   const quotes = useLiveQuery(() => quotesForBook(id!), [id]) ?? [];
+  const allBooks = useLiveQuery(listBooks) ?? [];
   const [addingQuote, setAddingQuote] = useState(false);
   const [params, setParams] = useSearchParams();
   const justFinished = params.get('review') === '1';
@@ -101,6 +103,11 @@ export default function BookDetailPage({ edit = false }: { edit?: boolean }) {
               <Link key={g} to={`/?genre=${encodeURIComponent(g)}`} className="chip">{g}</Link>
             ))}
           </div>
+          {!!book.tags?.length && (
+            <div className="chips mb">
+              {book.tags.map((t) => <Link key={t} to={`/?tag=${encodeURIComponent(t)}`} className="chip tag">#{t}</Link>)}
+            </div>
+          )}
           <p>
             <span className={`badge ${book.status}`}>{STATUS_LABELS[book.status]}</span>{' '}
             {book.rating ? <Rating value={book.rating} /> : null}
@@ -160,6 +167,26 @@ export default function BookDetailPage({ edit = false }: { edit?: boolean }) {
           ))}
         </div>
       </section>
+
+      {(() => {
+        const similar = similarBooks(book, allBooks);
+        if (!similar.length) return null;
+        const loved = book.status === 'read' && (book.rating ?? 0) >= 4;
+        return (
+          <section className="similar">
+            <h2 className="section-title">{loved ? 'Bunu sevdiysen rafında bunlar da var' : 'Rafındaki benzer kitaplar'}</h2>
+            <div className="similar-row">
+              {similar.map(({ book: b, reason }) => (
+                <Link key={b.id} to={`/book/${b.id}`} className="similar-item">
+                  <BookCover title={b.title} author={b.authors[0]} url={b.coverUrl} />
+                  <div className="tile-title">{b.title}</div>
+                  <div className="tile-author muted">{reason}</div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
 
       {book.notes && (
         <div className="card">

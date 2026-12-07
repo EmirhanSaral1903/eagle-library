@@ -11,6 +11,7 @@ function toCsv(books: Book[]) {
     ['Başlık', (b) => b.title],
     ['Yazar', (b) => b.authors.join('; ')],
     ['Tür', (b) => b.genres.join('; ')],
+    ['Etiketler', (b) => b.tags?.join('; ')],
     ['Yayınevi', (b) => b.publisher],
     ['Sayfa', (b) => b.pageCount],
     ['Basım yılı', (b) => b.publishedYear],
