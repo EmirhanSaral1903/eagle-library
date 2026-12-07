@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import BookForm from '../components/BookForm';
 import LookupPanel from '../components/LookupPanel';
-import { addBook, addWish, deleteWish, findByIsbn, findWishByIsbn, getWish, listBooks, listGenres } from '../db/repository';
+import { addBook, addWish, deleteWish, findWishByIsbn, getWish, listBooks, listGenres } from '../db/repository';
+import { findDuplicate } from '../services/duplicates';
 import { emptyDraft, type Book, type BookDraft, type WishItem } from '../db/types';
 import type { LookupResult } from '../services/bookLookup';
 
@@ -51,6 +52,9 @@ export default function AddBookPage() {
   const [wish, setWish] = useState<WishItem>();
   const genres = useLiveQuery(listGenres, []) ?? [];
   const books = useLiveQuery(listBooks, []) ?? [];
+  // Barkod geri çağrısı kitap listesi değişince yeniden kurulmasın (kamera yeniden başlamasın) diye ref
+  const booksRef = useRef(books);
+  booksRef.current = books;
   const [draft, setDraft] = useState<BookDraft | null>(null);
   const [duplicate, setDuplicate] = useState<Book>();
   const [msg, setMsg] = useState<string>();
@@ -89,7 +93,7 @@ export default function AddBookPage() {
   /** Ana ekranda ISBN sonucu -> yeni taslak */
   const handleIsbn = useCallback(
     async (isbn: string, r: LookupResult | null, failed: boolean) => {
-      setDuplicate(await findByIsbn(isbn));
+      setDuplicate(findDuplicate(booksRef.current, { title: r?.title ?? '', authors: r?.authors, isbn }));
       if (r) {
         setMsg(undefined);
         await openDraft(toDraft(r));
@@ -102,7 +106,7 @@ export default function AddBookPage() {
   );
 
   const pick = async (r: LookupResult) => {
-    setDuplicate(r.isbn ? await findByIsbn(r.isbn) : books.find((b) => b.title.toLocaleLowerCase('tr') === r.title.toLocaleLowerCase('tr')));
+    setDuplicate(findDuplicate(books, r));
     await openDraft(toDraft(r));
   };
 
@@ -110,7 +114,7 @@ export default function AddBookPage() {
   const applyFill = async (r: LookupResult | null, isbn?: string, failed = false) => {
     if (!draft) return;
     const lookupIsbn = r?.isbn ?? isbn;
-    setDuplicate(lookupIsbn ? await findByIsbn(lookupIsbn) : undefined);
+    setDuplicate(findDuplicate(books, { title: r?.title ?? draft.title, authors: r?.authors ?? draft.authors, isbn: lookupIsbn }));
     if (r) {
       setDraft(mergeLookup(draft, r));
       setMsg('Bilgiler internetten güncellendi. Kontrol edip kaydedebilirsin.');
@@ -123,12 +127,17 @@ export default function AddBookPage() {
   };
 
   const saveToLibrary = async (d: BookDraft) => {
+    // Elle girilenler dahil: kaydetmeden önce son bir kontrol
+    const dup = findDuplicate(books, d);
+    if (dup && !confirm(`"${dup.title}" kütüphanende zaten var. Yine de ikinci kopya olarak eklensin mi?`)) return;
     const id = await addBook(d);
     if (wish) await deleteWish(wish.id); // alındı -> istek listesinden çıkar
     navigate(`/book/${id}`, { replace: true });
   };
 
   const saveToWishlist = async (d: BookDraft) => {
+    const dup = findDuplicate(books, d);
+    if (dup && !confirm(`"${dup.title}" zaten kütüphanende var. Yine de istek listesine eklensin mi?`)) return;
     await addWish({
       title: d.title,
       authors: d.authors,

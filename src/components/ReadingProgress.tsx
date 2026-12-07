@@ -3,11 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { finishBook, setProgress } from '../db/repository';
 import type { Book } from '../db/types';
 import { progressPct } from '../services/reading';
+import { NoteComposer } from './ReadingNotes';
 
 /** "Okuyorum" durumundaki kitap için ilerleme çubuğu + sayfa girişi + Bitirdim. */
 export default function ReadingProgress({ book, compact = false }: { book: Book; compact?: boolean }) {
   const [page, setPage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [noting, setNoting] = useState(false);
+  const [noted, setNoted] = useState(false);
   const navigate = useNavigate();
   // Bitirince kitap sayfasında puan/inceleme penceresi açılır
   const finished = () => navigate(`/book/${book.id}?review=1`);
@@ -61,7 +64,14 @@ export default function ReadingProgress({ book, compact = false }: { book: Book;
         />
         <button className="btn primary" disabled={!page || busy} onClick={save}>Kaydet</button>
         <button className="btn" onClick={finish}>✓ Bitirdim</button>
+        {!noting && <button className="btn ghost" onClick={() => { setNoting(true); setNoted(false); }}>✎ Not</button>}
       </div>
+      {noted && !noting && <p className="small muted mt-s">✓ Not eklendi — kitabın sayfasında "Okuma notlarım" altında.</p>}
+      {noting && (
+        <div className="mt-s">
+          <NoteComposer bookId={book.id} page={book.currentPage || undefined} onDone={() => { setNoting(false); setNoted(true); }} />
+        </div>
+      )}
     </div>
   );
 }

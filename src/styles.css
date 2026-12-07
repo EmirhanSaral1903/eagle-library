@@ -550,3 +550,21 @@ a.badge:hover { text-decoration: none; filter: brightness(.95); }
 }
 .home-stat:hover { text-decoration: none; background: var(--hover); }
 .home-stat-value { font-size: 1.35rem; font-weight: 700; }
+
+/* ---------- Okuma notları ---------- */
+.note-composer { display: flex; flex-direction: column; gap: 8px; }
+.notes-section { margin: 8px 0 16px; }
+.note-list { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+.note-item { position: relative; padding: 2px 0 2px 4px; }
+.note-item::before { content: ''; position: absolute; left: -21px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.note-meta { display: flex; gap: 8px; align-items: baseline; }
+.note-page { font-weight: 700; font-size: 0.85rem; color: var(--accent); }
+.note-text { margin: 4px 0 0; }
+.note-actions { display: flex; gap: 2px; margin-top: 2px; opacity: .75; }
+.note-item:hover .note-actions { opacity: 1; }
+
+/* ---------- Okunmamış yığını ---------- */
+.tbr p { line-height: 1.55; }
+.tbr-big { font-size: 1.5rem; font-weight: 700; margin: 2px 0 6px; }
+.tbr-paces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+.tbr-paces > div { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }

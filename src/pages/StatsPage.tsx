@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { listBooks, listReadingLogs } from '../db/repository';
-import { currentStreak, lastDays, longestStreak, pagesThisWeek } from '../services/reading';
+import { currentStreak, finishDate, fmtDuration, lastDays, longestStreak, pagesThisWeek, readingPace } from '../services/reading';
 import type { Book } from '../db/types';
 import GoalCard from '../components/GoalCard';
 import BookCover from '../components/BookCover';
@@ -132,6 +132,46 @@ function DayChart({ data }: { data: ReturnType<typeof lastDays> }) {
   );
 }
 
+/** "Okunmamışlar ne zaman biter?" — okuma hızına göre tahmin */
+function TbrCard({ books, pace }: { books: Book[]; pace?: number }) {
+  const unread = books.filter((b) => b.status !== 'read');
+  if (!unread.length) return null;
+  const known = books.filter((b) => b.pageCount);
+  const avgPages = known.length ? known.reduce((s, b) => s + b.pageCount!, 0) / known.length : 250;
+  const missing = unread.filter((b) => !b.pageCount).length;
+  // Okunmakta olanların okunmuş kısmını düş
+  const pages = Math.round(unread.reduce((s, b) => s + (b.pageCount ?? avgPages) - (b.currentPage ?? 0), 0));
+  const p = pace && pace >= 1 ? pace : undefined;
+  const example = 20;
+  const days = pages / (p ?? example);
+  return (
+    <>
+      <h2 className="section-title">Okunmamışlar ne zaman biter?</h2>
+      <div className="charts">
+        <section className="card tbr">
+          <div className="tile-label">Okunmamış yığının</div>
+          <div className="tbr-big">{fmtNum(unread.length)} kitap · ~{fmtNum(pages)} sayfa</div>
+          {p ? (
+            <p>Son okumalarına göre günde ortalama <strong>{Math.round(p)} sayfa</strong> okuyorsun. Bu tempoyla hepsini <strong>{fmtDuration(days)}</strong> içinde, yaklaşık <strong>{finishDate(days)}</strong>'de bitirirsin.</p>
+          ) : (
+            <p>Henüz yeterli okuma kaydın yok. Örneğin günde <strong>{example} sayfa</strong> okursan hepsini <strong>{fmtDuration(days)}</strong> içinde bitirirsin. Okudukça senin gerçek hızınla hesaplanır.</p>
+          )}
+          <div className="tbr-paces">
+            {[10, 30, 50].map((n) => (
+              <div key={n}><span className="muted small">Günde {n} sayfa</span><strong>{fmtDuration(pages / n)}</strong></div>
+            ))}
+          </div>
+          {missing > 0 && <p className="muted small">{missing} kitabın sayfa sayısı bilinmiyor; onlar için ortalama {Math.round(avgPages)} sayfa varsayıldı.</p>}
+        </section>
+        <section className="card">
+          <h3>Okunmamışlar türlere göre</h3>
+          <RankChart data={countBy(unread, (b) => b.genres, 10)} filterKey="genre" />
+        </section>
+      </div>
+    </>
+  );
+}
+
 export default function StatsPage() {
   const books = useLiveQuery(listBooks);
   const logs = useLiveQuery(listReadingLogs) ?? [];
@@ -219,6 +259,8 @@ export default function StatsPage() {
           </section>
         </div>
       )}
+
+      <TbrCard books={books} pace={readingPace(logs)} />
 
       <h2 className="section-title">Koleksiyon</h2>
       <div className="charts">

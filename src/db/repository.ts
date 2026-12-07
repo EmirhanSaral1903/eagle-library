@@ -4,7 +4,7 @@
  * bu dosya değişecek.
  */
 import { db } from './db';
-import type { Book, BookDraft, Genre, Priority, Quote, ReadingLog, ReadingStatus, Series, Setting, WishItem } from './types';
+import type { Book, BookDraft, Genre, Priority, Quote, ReadingLog, ReadingNote, ReadingStatus, Series, Setting, WishItem } from './types';
 
 const now = () => new Date().toISOString();
 
@@ -40,8 +40,9 @@ export async function deleteBook(id: string): Promise<void> {
 
 /** Birden çok kitabı (alıntı ve okuma kayıtlarıyla birlikte) siler. */
 export async function deleteBooks(ids: string[]): Promise<void> {
-  await db.transaction('rw', db.books, db.quotes, db.readingLogs, async () => {
+  await db.transaction('rw', [db.books, db.quotes, db.readingLogs, db.readingNotes], async () => {
     await db.quotes.where('bookId').anyOf(ids).delete();
+    await db.readingNotes.where('bookId').anyOf(ids).delete();
     await db.readingLogs.where('bookId').anyOf(ids).delete();
     await db.books.bulkDelete(ids);
   });
@@ -238,6 +239,21 @@ export async function finishBook(id: string): Promise<void> {
   await db.books.put({ ...fresh, status: 'read', startedAt: fresh.startedAt ?? today(), finishedAt: today(), queuePos: undefined, updatedAt: now() });
 }
 
+// ---- Okuma notları ----
+
+export const notesForBook = (bookId: string) => db.readingNotes.where('bookId').equals(bookId).sortBy('createdAt');
+export const deleteNote = (id: string) => db.readingNotes.delete(id);
+
+export async function addNote(bookId: string, text: string, page?: number): Promise<void> {
+  const t = text.trim();
+  if (!t) return;
+  await db.readingNotes.add({ id: crypto.randomUUID(), bookId, text: t, page, createdAt: now() });
+}
+
+export async function updateNote(id: string, text: string, page?: number): Promise<void> {
+  await db.readingNotes.update(id, { text: text.trim(), page });
+}
+
 // ---- Okuma sırası ----
 
 /** Okuma sırasındaki kitaplar, sıraya göre. */
@@ -282,6 +298,7 @@ export interface BackupFile {
   series?: Series[];
   quotes?: Quote[];
   readingLogs?: ReadingLog[];
+  readingNotes?: ReadingNote[];
 }
 
 export async function exportAll(): Promise<BackupFile> {
@@ -296,6 +313,7 @@ export async function exportAll(): Promise<BackupFile> {
     series: await db.series.toArray(),
     quotes: await db.quotes.toArray(),
     readingLogs: await db.readingLogs.toArray(),
+    readingNotes: await db.readingNotes.toArray(),
   };
 }
 
@@ -304,7 +322,7 @@ export async function importAll(data: BackupFile): Promise<number> {
   if (data?.app !== 'eagle-library' || !Array.isArray(data.books)) {
     throw new Error('Geçersiz yedek dosyası');
   }
-  await db.transaction('rw', [db.books, db.genres, db.settings, db.wishlist, db.series, db.quotes, db.readingLogs], async () => {
+  await db.transaction('rw', [db.books, db.genres, db.settings, db.wishlist, db.series, db.quotes, db.readingLogs, db.readingNotes], async () => {
     await db.books.bulkPut(data.books);
     for (const g of data.genres ?? []) await addGenre(g.name);
     if (data.settings?.length) await db.settings.bulkPut(data.settings);
@@ -312,6 +330,7 @@ export async function importAll(data: BackupFile): Promise<number> {
     if (data.series?.length) await db.series.bulkPut(data.series);
     if (data.quotes?.length) await db.quotes.bulkPut(data.quotes);
     if (data.readingLogs?.length) await db.readingLogs.bulkPut(data.readingLogs);
+    if (data.readingNotes?.length) await db.readingNotes.bulkPut(data.readingNotes);
   });
   return data.books.length;
 }

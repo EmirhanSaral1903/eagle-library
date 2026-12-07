@@ -46,6 +46,15 @@ export interface Book {
   updatedAt: string;
 }
 
+/** Okurken alınan kısa not / düşünce (alıntıdan farklı: kullanıcının kendi sözleri). */
+export interface ReadingNote {
+  id: string;
+  bookId: string;
+  text: string;
+  page?: number;
+  createdAt: string;
+}
+
 /** Okuma günlüğü: bir günde okunan sayfa (ilerleme kaydedildikçe eklenir). */
 export interface ReadingLog {
   id: string;

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import ReviewEditor from '../components/ReviewEditor';
+import ReadingNotes from '../components/ReadingNotes';
 import { similarBooks } from '../services/similar';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { addToQueue, deleteBook, getBook, listBooks, getSeries, quotesForBook, removeFromQueue, startReading, updateBook } from '../db/repository';
@@ -149,6 +150,8 @@ export default function BookDetailPage({ edit = false }: { edit?: boolean }) {
       ) : (
         <p><button className="btn" onClick={() => setEditingReview(true)}>✍ İnceleme yaz</button></p>
       ))}
+
+      <ReadingNotes bookId={book.id} currentPage={book.currentPage} canAdd={book.status !== 'unread'} />
 
       <section className="quotes-section">
         <div className="row">

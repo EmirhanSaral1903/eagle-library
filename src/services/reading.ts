@@ -68,3 +68,34 @@ export function progressPct(currentPage?: number, pageCount?: number): number | 
   if (!pageCount || currentPage == null) return undefined;
   return Math.min(100, Math.round((currentPage / pageCount) * 100));
 }
+
+const DAY = 86_400_000;
+
+/**
+ * Okuma hızı (sayfa/gün): son 90 gündeki kayıtlar, ilk kayıttan bugüne kadar geçen
+ * güne bölünür (en az 7 gün sayılır ki tek günlük patlama hızı şişirmesin).
+ */
+export function readingPace(logs: ReadingLog[]): number | undefined {
+  if (!logs.length) return undefined;
+  const from = today(addDays(new Date(), -89));
+  const recent = logs.filter((l) => l.date >= from);
+  if (!recent.length) return undefined;
+  const first = recent.map((l) => l.date).sort()[0];
+  const [y, m, d] = first.split('-').map(Number);
+  const span = Math.max(7, Math.round((Date.now() - new Date(y, m - 1, d).getTime()) / DAY) + 1);
+  return recent.reduce((s, l) => s + l.pages, 0) / span;
+}
+
+/** Gün sayısını "2 yıl 3 ay" / "5 ay" / "12 gün" biçiminde yazar */
+export function fmtDuration(days: number): string {
+  if (days < 45) return `${Math.max(1, Math.round(days))} gün`;
+  const months = Math.round(days / 30.44);
+  const y = Math.floor(months / 12);
+  const mo = months % 12;
+  if (!y) return `${mo} ay`;
+  return mo ? `${y} yıl ${mo} ay` : `${y} yıl`;
+}
+
+export function finishDate(days: number): string {
+  return new Date(Date.now() + days * DAY).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
+}
