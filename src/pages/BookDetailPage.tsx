@@ -1,0 +1,147 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { deleteBook, getBook, getSeries, quotesForBook, updateBook } from '../db/repository';
+import { QuoteCard, QuoteEditor } from '../components/Quotes';
+import { STATUS_LABELS } from '../db/types';
+import BookCover from '../components/BookCover';
+import BookForm from '../components/BookForm';
+import Rating from '../components/Rating';
+
+const fmtDate = (d?: string) => (d ? new Date(d).toLocaleDateString('tr-TR') : undefined);
+const fmtMoney = (n?: number) =>
+  n == null ? undefined : n.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' });
+
+export default function BookDetailPage({ edit = false }: { edit?: boolean }) {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const book = useLiveQuery(() => getBook(id!), [id], null);
+  const series = useLiveQuery(async () => (book?.seriesId ? getSeries(book.seriesId) : undefined), [book?.seriesId]);
+  const quotes = useLiveQuery(() => quotesForBook(id!), [id]) ?? [];
+  const [addingQuote, setAddingQuote] = useState(false);
+
+  if (book === null) return null;
+  if (!book) return <p className="muted center mt-l">Kitap bulunamadı. <Link to="/">Kütüphaneye dön</Link></p>;
+
+  if (edit) {
+    const { id: _i, createdAt: _c, updatedAt: _u, ...draft } = book;
+    return (
+      <div>
+        <div className="page-head">
+          <button className="btn ghost" onClick={() => navigate(-1)}>← Geri</button>
+          <h1>Düzenle</h1>
+        </div>
+        <BookForm
+          initial={draft}
+          submitLabel="Kaydet"
+          onSubmit={async (d) => {
+            await updateBook(book.id, d);
+            navigate(`/book/${book.id}`, { replace: true });
+          }}
+          onCancel={() => navigate(-1)}
+        />
+      </div>
+    );
+  }
+
+  const remove = async () => {
+    const extra = quotes.length ? ` ${quotes.length} alıntısı da silinecek.` : '';
+    if (confirm(`"${book.title}" kütüphaneden silinsin mi?${extra}`)) {
+      await deleteBook(book.id);
+      navigate('/', { replace: true });
+    }
+  };
+
+  const info: [string, React.ReactNode][] = [
+    ['Yayınevi', book.publisher],
+    ['Sayfa', book.pageCount],
+    ['Basım yılı', book.publishedYear],
+    ['ISBN', book.isbn],
+    ['Başlama', fmtDate(book.startedAt)],
+    ['Bitirme', fmtDate(book.finishedAt)],
+    ['Alış tarihi', fmtDate(book.purchaseDate)],
+    ['Fiyat', fmtMoney(book.purchasePrice)],
+    ['Nereden', book.purchasePlace],
+    ['Raf', book.shelf],
+    ['Eklenme', fmtDate(book.createdAt)],
+  ];
+
+  return (
+    <div>
+      <div className="page-head">
+        <button className="btn ghost" onClick={() => navigate(-1)}>← Geri</button>
+      </div>
+      <div className="detail-head">
+        <BookCover title={book.title} author={book.authors[0]} url={book.coverUrl} size="lg" />
+        <div>
+          <h1>{book.title}</h1>
+          <p className="authors">
+            {book.authors.map((a, i) => (
+              <span key={a}>
+                {i > 0 && ', '}
+                <Link to={`/?author=${encodeURIComponent(a)}`}>{a}</Link>
+              </span>
+            ))}
+          </p>
+          {series && (
+            <p className="series-link">
+              📚 <Link to={`/series/${series.id}`}>{series.name}</Link>
+              {book.seriesIndex ? ` #${book.seriesIndex}` : ''}
+              {series.total ? <span className="muted"> / {series.total}</span> : null}
+            </p>
+          )}
+          <div className="chips">
+            {book.genres.map((g) => (
+              <Link key={g} to={`/?genre=${encodeURIComponent(g)}`} className="chip">{g}</Link>
+            ))}
+          </div>
+          <p>
+            <span className={`badge ${book.status}`}>{STATUS_LABELS[book.status]}</span>{' '}
+            {book.rating ? <Rating value={book.rating} /> : null}
+          </p>
+          <div className="row">
+            <Link to={`/book/${book.id}/edit`} className="btn primary">Düzenle</Link>
+            <button className="btn danger" onClick={remove}>Sil</button>
+          </div>
+        </div>
+      </div>
+
+      <dl className="card info-list">
+        {info.filter(([, v]) => v != null && v !== '').map(([k, v]) => (
+          <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+        ))}
+      </dl>
+
+      <section className="quotes-section">
+        <div className="row">
+          <h2 className="section-title grow">Alıntılar {quotes.length > 0 && <span className="muted small">{quotes.length}</span>}</h2>
+          {!addingQuote && <button className="btn" onClick={() => setAddingQuote(true)}>＋ Alıntı ekle</button>}
+        </div>
+        {addingQuote && (
+          <div className="card">
+            <QuoteEditor bookId={book.id} onDone={() => setAddingQuote(false)} />
+          </div>
+        )}
+        {quotes.length === 0 && !addingQuote && <p className="muted small">Bu kitaptan henüz alıntı yok.</p>}
+        <div className="quotes">
+          {[...quotes].sort((a, b) => (a.page ?? 1e9) - (b.page ?? 1e9) || a.createdAt.localeCompare(b.createdAt)).map((q) => (
+            <QuoteCard key={q.id} quote={q} />
+          ))}
+        </div>
+      </section>
+
+      {book.notes && (
+        <div className="card">
+          <h3>Notlar</h3>
+          <p className="pre">{book.notes}</p>
+        </div>
+      )}
+      {book.description && (
+        <details className="card">
+          <summary>Kitap açıklaması</summary>
+          <p className="pre">{book.description.replace(/<[^>]+>/g, '')}</p>
+        </details>
+      )}
+    </div>
+  );
+}

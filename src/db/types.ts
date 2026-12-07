@@ -1,0 +1,137 @@
+export type ReadingStatus = 'unread' | 'reading' | 'read';
+
+export const STATUS_LABELS: Record<ReadingStatus, string> = {
+  unread: 'Okunacak',
+  reading: 'Okuyorum',
+  read: 'Okudum',
+};
+
+/**
+ * Kimlikler UUID string — ileride buluta (Supabase/Firebase) taşırken
+ * çakışma olmadan senkronize edilebilsin diye.
+ */
+export interface Book {
+  id: string;
+  title: string;
+  authors: string[];
+  genres: string[];
+  publisher?: string;
+  pageCount?: number;
+  publishedYear?: number;
+  isbn?: string;
+  coverUrl?: string; // URL ya da data: URL (yüklenen fotoğraf)
+  description?: string;
+
+  status: ReadingStatus;
+  rating?: number; // 1-5
+  startedAt?: string; // YYYY-MM-DD
+  finishedAt?: string;
+
+  purchaseDate?: string;
+  purchasePrice?: number;
+  purchasePlace?: string;
+
+  shelf?: string;
+  notes?: string;
+
+  seriesId?: string;
+  seriesIndex?: number; // serideki sıra (1, 2, 3…)
+
+  createdAt: string; // ISO
+  updatedAt: string;
+}
+
+export type BookDraft = Omit<Book, 'id' | 'createdAt' | 'updatedAt'>;
+
+// ---------- İstek listesi ----------
+
+export type Priority = 'low' | 'medium' | 'high';
+export const PRIORITY_LABELS: Record<Priority, string> = { high: 'Yüksek', medium: 'Orta', low: 'Düşük' };
+export const PRIORITY_ORDER: Record<Priority, number> = { high: 0, medium: 1, low: 2 };
+
+/** Almak istenen kitap. Kütüphaneden ayrı tablo — istatistiklere karışmaz. */
+export interface WishItem {
+  id: string;
+  title: string;
+  authors: string[];
+  genres: string[];
+  publisher?: string;
+  pageCount?: number;
+  publishedYear?: number;
+  isbn?: string;
+  coverUrl?: string;
+  description?: string;
+  priority: Priority;
+  seriesId?: string;
+  seriesIndex?: number;
+  createdAt: string;
+}
+
+// ---------- Seriler ----------
+
+export interface Series {
+  id: string;
+  name: string;
+  total?: number; // serideki toplam kitap sayısı (eksikleri bulmak için)
+  createdAt: string;
+}
+
+// ---------- Alıntılar ----------
+
+export interface Quote {
+  id: string;
+  bookId: string;
+  text?: string;
+  imageData?: string; // sayfa fotoğrafı (data URL)
+  page?: number;
+  comment?: string;
+  createdAt: string;
+}
+
+export interface Genre {
+  id: string;
+  name: string;
+}
+
+/** Anahtar-değer ayar kaydı. Örn. key "goal:2026" -> value 30 */
+export interface Setting {
+  key: string;
+  value: unknown;
+}
+
+export const DEFAULT_GENRES = [
+  'Roman',
+  'Öykü',
+  'Şiir',
+  'Deneme',
+  'Bilim Kurgu',
+  'Fantastik',
+  'Polisiye',
+  'Gerilim',
+  'Korku',
+  'Tarih',
+  'Tarihi Roman',
+  'Biyografi',
+  'Anı',
+  'Felsefe',
+  'Psikoloji',
+  'Sosyoloji',
+  'Siyaset',
+  'Ekonomi',
+  'Bilim',
+  'Popüler Bilim',
+  'Din',
+  'Kişisel Gelişim',
+  'Sanat',
+  'Çocuk',
+  'Gençlik',
+  'Çizgi Roman',
+  'Klasik',
+  'Dünya Edebiyatı',
+  'Türk Edebiyatı',
+  'Ders / Akademik',
+];
+
+export function emptyDraft(): BookDraft {
+  return { title: '', authors: [], genres: [], status: 'unread' };
+}
